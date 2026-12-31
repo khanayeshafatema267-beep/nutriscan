@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#183b35">
+  <title>NutriScan — Smart Food Label Reader</title>
+  <style>
+    :root { --green:#183b35; --mint:#eaf4ef; --cream:#fbfaf6; --ink:#1e2925; --muted:#65736d; --line:#dce6df; --accent:#d9a441; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,sans-serif; background:var(--cream); color:var(--ink); }
+    .wrap { width:min(100%,620px); margin:0 auto; padding:18px 16px 36px; }
+    header { display:flex; align-items:center; gap:11px; margin:5px 0 22px; }
+    .logo { width:43px;height:43px;border-radius:14px;background:var(--green);color:white;display:grid;place-items:center;font-size:22px;font-weight:800; }
+    h1 { font-size:21px; margin:0; color:var(--green); letter-spacing:-.5px; }
+    .tag { margin:2px 0 0;color:var(--muted);font-size:12px; }
+    .hero { background:var(--green);color:white;padding:21px;border-radius:22px; }
+    .hero h2 { font-size:22px;line-height:1.2;margin:0 0 7px; }
+    .hero p { color:#d9e8e0;font-size:13px;line-height:1.5;margin:0; }
+    .panel { background:white;border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:15px;box-shadow:0 5px 20px #193b3508; }
+    .panel h3 { font-size:16px;margin:0 0 10px; }
+    button,input { font:inherit; }
+    button { border:0;border-radius:12px;padding:13px 15px;font-weight:700;cursor:pointer; }
+    .primary { background:var(--green);color:white;width:100%; }
+    .secondary { background:var(--mint);color:var(--green); }
+    .row { display:flex;gap:8px; }
+    input { min-width:0;flex:1;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px;background:white; }
+    #reader { width:100%;overflow:hidden;border-radius:14px;background:#101815;min-height:190px;display:none;margin:12px 0; }
+    #reader video { width:100%;height:auto; }
+    .hint { font-size:12px;color:var(--muted);line-height:1.5;margin:9px 0 0; }
+    .status { font-size:13px;color:var(--muted);margin-top:10px;min-height:18px; }
+    .result { display:none; }
+    .product-name { font-size:20px;font-weight:800;color:var(--green);margin:0 0 3px; }
+    .brand { color:var(--muted);font-size:13px;margin:0 0 14px; }
+    .grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px; }
+    .metric { background:var(--mint);padding:12px;border-radius:13px; }
+    .metric b { display:block;font-size:18px;color:var(--green); }
+    .metric span { font-size:11px;color:var(--muted); }
+    .section { border-top:1px solid var(--line);padding-top:13px;margin-top:14px; }
+    .section h4 { margin:0 0 6px;font-size:13px; }
+    .section p { margin:0;color:#4c5b54;font-size:13px;line-height:1.55;overflow-wrap:anywhere; }
+    .notice { background:#fff6df;border:1px solid #f1dfad;border-radius:13px;padding:11px;font-size:12px;line-height:1.5;color:#68501d;margin-top:13px; }
+    .error { color:#9b332b; }
+    .small {font-size:11px;color:var(--muted);text-align:center;margin-top:18px;line-height:1.5;}
+    .pill { display:inline-block;background:#edf2ee;color:#40584b;border-radius:20px;padding:5px 9px;font-size:11px;margin:3px 3px 0 0; }
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div class="logo">N</div>
+    <div><h1>NutriScan</h1><p class="tag">Understand the food label, simply.</p></div>
+  </header>
+
+  <section class="hero">
+    <h2>Scan. Learn. Choose wisely.</h2>
+    <p>Scan a packaged-food barcode to look up its available ingredients and nutrition information.</p>
+  </section>
+
+  <section class="panel">
+    <h3>Scan a product barcode</h3>
+    <button class="primary" id="startBtn">Open camera & scan</button>
+    <div id="reader"></div>
+    <button class="secondary" id="stopBtn" style="display:none;width:100%">Stop camera</button>
+    <p class="hint">Camera access works when this page is hosted on HTTPS (for example, GitHub Pages) and you allow camera permission.</p>
+    <div class="status" id="status" aria-live="polite">Or enter the barcode number manually below.</div>
+    <div class="row" style="margin-top:9px">
+      <input id="barcodeInput" inputmode="numeric" autocomplete="off" placeholder="Enter barcode number" aria-label="Barcode number">
+      <button class="secondary" id="lookupBtn">Look up</button>
+    </div>
+  </section>
+
+  <section class="panel result" id="result" aria-live="polite">
+    <p class="product-name" id="productName"></p>
+    <p class="brand" id="brand"></p>
+    <div class="grid" id="metrics"></div>
+    <div class="section"><h4>Ingredients</h4><p id="ingredients">Not provided in the database.</p></div>
+    <div class="section"><h4>Allergen information</h4><p id="allergens">Not provided in the database.</p></div>
+    <div class="section"><h4>Simple explanation</h4><p id="simple"></p></div>
+    <div class="notice">Database information may be incomplete or outdated. Always check the actual packet, especially for allergens. NutriScan is an educational project, not medical advice.</div>
+  </section>
+
+  <section class="panel" id="notFound" style="display:none">
+    <h3>Product not found</h3>
+    <p class="hint">This barcode is not currently available in the connected database. Do not assume its nutrition values. Check the packet label directly.</p>
+  </section>
+
+  <p class="small">Student prototype • Product data supplied by Open Food Facts • Not every product is listed.</p>
+</main>
+
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+  const statusEl = document.getElementById('status');
+  const readerEl = document.getElementById('reader');
+  const startBtn = document.getElementById('startBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const resultEl = document.getElementById('result');
+  const notFoundEl = document.getElementById('notFound');
+  let codeReader = null;
+  let controls = null;
+  let busy = false;
+
+  function setStatus(message, isError=false) {
+    statusEl.textContent = message;
+    statusEl.className = 'status' + (isError ? ' error' : '');
+  }
+  function clean(value) {
+    return value === undefined || value === null || value === '' ? 'Not provided in the database' : String(value);
+  }
+  function nutrient(nutriments, key, unit) {
+    const value = nutriments && nutriments[key];
+    if (value === undefined || value === null || value === '') return 'Not listed';
+    const n = Number(value);
+    return Number.isFinite(n) ? `${n} ${unit}` : `${value} ${unit}`;
+  }
+  function metric(label, value) {
+    return `<div class="metric"><b>${value}</b><span>${label}</span></div>`;
+  }
+  function simpleExplanation(n) {
+    const bits = [];
+    const sugar = Number(n['sugars_100g']);
+    const salt = Number(n['salt_100g']);
+    const fibre = Number(n['fiber_100g']);
+    if (Number.isFinite(sugar)) bits.push(sugar >= 15 ? 'Sugar is 15 g or more per 100 g, so compare it with similar products.' : 'Sugar is below 15 g per 100 g.');
+    if (Number.isFinite(salt)) bits.push(salt >= 1.5 ? 'Salt is 1.5 g or more per 100 g; check the amount per serving too.' : 'Salt is below 1.5 g per 100 g.');
+    if (Number.isFinite(fibre)) bits.push(fibre >= 6 ? 'This product has 6 g or more fibre per 100 g.' : 'Check the fibre amount against other options.');
+    return bits.length ? bits.join(' ') : 'Not enough nutrition data is available to generate a simple explanation.';
+  }
+  async function lookup(code) {
+    const barcode = String(code).replace(/\D/g, '');
+    if (!barcode) { setStatus('Please enter a valid barcode number.', true); return; }
+    if (busy) return;
+    busy = true;
+    resultEl.style.display = 'none';
+    notFoundEl.style.display = 'none';
+    setStatus('Looking up product information…');
+    try {
+      const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json`;
+      const response = await fetch(url, {headers:{'Accept':'application/json'}});
+      if (!response.ok) throw new Error('The product database could not be reached. Please try again.');
+      const data = await response.json();
+      if (data.status !== 1 || !data.product) {
+        notFoundEl.style.display = 'block';
+        setStatus('No matching product was found.');
+        return;
+      }
+      const p = data.product;
+      const n = p.nutriments || {};
+      document.getElementById('productName').textContent = clean(p.product_name || p.product_name_en || p.generic_name);
+      document.getElementById('brand').textContent = p.brands ? `Brand: ${p.brands}` : `Barcode: ${barcode}`;
+      document.getElementById('metrics').innerHTML =
+        metric('Energy / 100 g', nutrient(n,'energy-kcal_100g','kcal')) +
+        metric('Protein / 100 g', nutrient(n,'proteins_100g','g')) +
+        metric('Carbohydrate / 100 g', nutrient(n,'carbohydrates_100g','g')) +
+        metric('Sugars / 100 g', nutrient(n,'sugars_100g','g')) +
+        metric('Total fat / 100 g', nutrient(n,'fat_100g','g')) +
+        metric('Fibre / 100 g', nutrient(n,'fiber_100g','g')) +
+        metric('Salt / 100 g', nutrient(n,'salt_100g','g'));
+      document.getElementById('ingredients').textContent = clean(p.ingredients_text || p.ingredients_text_en);
+      document.getElementById('allergens').textContent = clean(p.allergens || (p.allergens_tags || []).join(', '));
+      document.getElementById('simple').textContent = simpleExplanation(n);
+      resultEl.style.display = 'block';
+      setStatus('Product information loaded. Compare it with the packet.');
+    } catch (error) {
+      setStatus(error.message || 'Something went wrong. Please try again.', true);
+    } finally {
+      busy = false;
+    }
+  }
+
+  startBtn.addEventListener('click', async () => {
+    if (!window.ZXing || !ZXing.BrowserMultiFormatReader) {
+      setStatus('Scanner library did not load. Check your internet connection or use manual barcode entry.', true);
+      return;
+    }
+    try {
+      codeReader = new ZXing.BrowserMultiFormatReader();
+      readerEl.style.display = 'block';
+      stopBtn.style.display = 'block';
+      startBtn.style.display = 'none';
+      setStatus('Allow camera access and point it at the barcode.');
+      controls = await codeReader.decodeFromVideoDevice(undefined, readerEl, (result, err) => {
+        if (result) {
+          const code = result.getText();
+          stopCamera();
+          document.getElementById('barcodeInput').value = code;
+          lookup(code);
+        }
+      });
+    } catch (error) {
+      stopCamera();
+      setStatus('Camera could not start. Allow camera permission and make sure the page uses HTTPS. You can enter the barcode manually.', true);
+    }
+  });
+  function stopCamera() {
+    if (controls) { controls.stop(); controls = null; }
+    if (codeReader) { try { codeReader.reset(); } catch(e) {} codeReader = null; }
+    readerEl.style.display = 'none';
+    stopBtn.style.display = 'none';
+    startBtn.style.display = 'block';
+  }
+  stopBtn.addEventListener('click', stopCamera);
+  document.getElementById('lookupBtn').addEventListener('click', () => lookup(document.getElementById('barcodeInput').value));
+  document.getElementById('barcodeInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') lookup(e.target.value);
+  });
+</script>
+</body>
+</html>
